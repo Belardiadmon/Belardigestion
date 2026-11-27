@@ -261,6 +261,19 @@ async function gjSincronizarConSupabase(STORAGE_KEY, forzar) {
 // Al arrancar, si la última vez la app se cerró con cambios sin subir: si el servidor sigue exactamente
 // igual que la última vez que este móvil lo vio, se suben (no pisan nada de nadie). Si otro móvil guardó
 // entretanto, no se puede unir a ciegas: se guarda una copia aparte y se avisa, en vez de perderlo en silencio.
+// ¿La copia local es una versión ANTIGUA de lo que ya hay en la referencia (servidor o última foto conocida)?
+// Si le faltan elementos de alguna lista, o sus rutas llegan hasta una fecha anterior, NO se debe subir ni fusionar.
+function gjCopiaLocalEsAntigua(local, ref) {
+  try {
+    for (const k of Object.keys(ref)) {
+      const a = ref[k], l = local[k];
+      if (Array.isArray(a) && a.length >= 5 && (!Array.isArray(l) || l.length < a.length * 0.9)) return k;
+    }
+    const mx = (d) => (Array.isArray(d && d.orders) ? d.orders.reduce((m, o) => (o && o.fecha > m ? o.fecha : m), "") : "");
+    if (mx(local) < mx(ref)) return "orders (fechas)";
+  } catch (e) {}
+  return null;
+}
 async function gjRecuperarPendienteAlArrancar(client, key) {
   try {
     const local = localStorage.getItem(key);
@@ -269,7 +282,19 @@ async function gjRecuperarPendienteAlArrancar(client, key) {
     if (error || !fila) return null;
     if (gjMismaMarca(fila.updated_at, gjUltimaSyncEnMemoria)) {
       // El servidor sigue igual que la última vez que este móvil lo vio: nadie ha escrito nada entretanto, así que
-      // subir lo local no pisa nada de nadie.
+      // subir lo local no pisa nada de nadie... SIEMPRE que la copia local no sea una versión antigua.
+      // (Si el móvil se quedó sin espacio al guardar, su copia local puede llevar semanas de retraso.)
+      const refServidor = await gjSincronizarConSupabase(key, true);
+      let localObj = null; try { localObj = JSON.parse(local); } catch (e) {}
+      const motivo = (refServidor && localObj) ? gjCopiaLocalEsAntigua(localObj, refServidor) : (localObj ? null : "ilegible");
+      if (motivo) {
+        await gjIdbPut("copia_sin_subir", { t: new Date().toISOString(), texto: local });
+        gjLimpiarPendiente();
+        try { localStorage.removeItem(key); } catch (e) {}
+        window.gjCambiosDescartados = true;
+        gjRegistrar({ tipo: "descartado", ok: false, nota: "La copia guardada en este móvil era antigua (" + motivo + ") y NO se ha subido para no pisar los datos del servidor. Se ha guardado aparte en el panel de estado." });
+        return refServidor ? { key, value: JSON.stringify(refServidor) } : null;
+      }
       const r = await window.storage.set(key, local, true);
       if (r) { gjRegistrar({ tipo: "recuperado", ok: true, nota: "Al abrir la app se han subido cambios que se habían quedado sin subir" }); return r; }
       return null;
@@ -279,6 +304,16 @@ async function gjRecuperarPendienteAlArrancar(client, key) {
     await gjIdbPut("copia_sin_subir", { t: new Date().toISOString(), texto: local });
     // ...y después se FUSIONAN los cambios sin subir con lo del servidor: solo se aplica lo que este móvil cambió
     // desde la última versión que conocía, y se respeta lo que cambió el otro móvil.
+    let ancObj = null; try { ancObj = ancestro ? JSON.parse(ancestro.texto) : null; } catch (e) {}
+    let locObj = null; try { locObj = JSON.parse(local); } catch (e) {}
+    const motivoAntigua = (ancObj && locObj) ? gjCopiaLocalEsAntigua(locObj, ancObj) : null;
+    if (motivoAntigua) {
+      gjLimpiarPendiente();
+      try { localStorage.removeItem(key); } catch (e) {}
+      window.gjCambiosDescartados = true;
+      gjRegistrar({ tipo: "descartado", ok: false, nota: "La copia guardada en este móvil era antigua (" + motivoAntigua + ") y no se ha fusionado. Hay una copia aparte en el panel de estado." });
+      return null;
+    }
     if (ancestro && ancestro.v === gjVersionConocida && window.gjFusionar3) {
       const remoto = await gjSincronizarConSupabase(key, true);
       if (remoto) {
@@ -326,7 +361,10 @@ window.storage = {
   },
   async set(key, value, shared) {
     // Guardar en el móvil es solo una comodidad: si no cabe, NO debe impedir el guardado real.
-    try { localStorage.setItem(key, value); } catch (e) { /* sin espacio local; seguimos */ }
+    try { localStorage.setItem(key, value); } catch (e) {
+      // Sin espacio local: la copia anterior se quedaría ANTIGUA y podría usarse después por error. Se borra.
+      if (key === window.__GJ_MAIN_KEY__) { try { localStorage.removeItem(key); } catch (e2) {} }
+    }
     if (key !== window.__GJ_MAIN_KEY__) return { key, value };
     const client = gjGetSupabaseClient();
     if (!client) {
@@ -13294,7 +13332,7 @@ const DEVICE_KEY = "gj_device_worker_v1";
 const CONSENT_KEY = "gj_device_consent_v1";
 // Número de versión que se ve en la cabecera: sirve para comprobar, móvil por móvil, que todos están
 // ejecutando la versión nueva y no una copia antigua que se haya quedado en memoria.
-const GJ_BUILD = "13nov-1";
+const GJ_BUILD = "27nov-1";
 function uid(p) { return p + "_" + Math.random().toString(36).slice(2, 9); }
 // Valores por defecto de los ratios de presupuesto (m\u00B2/hora, etc.). Si alg\u00FAn ajuste guardado no tiene
 // uno de estos campos (p.ej. por haberse a\u00F1adido despu\u00E9s de que ya se guardaran los ajustes), se
