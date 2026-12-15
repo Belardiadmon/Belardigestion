@@ -13332,7 +13332,7 @@ const DEVICE_KEY = "gj_device_worker_v1";
 const CONSENT_KEY = "gj_device_consent_v1";
 // Número de versión que se ve en la cabecera: sirve para comprobar, móvil por móvil, que todos están
 // ejecutando la versión nueva y no una copia antigua que se haya quedado en memoria.
-const GJ_BUILD = "27nov-1";
+const GJ_BUILD = "15dic-1";
 function uid(p) { return p + "_" + Math.random().toString(36).slice(2, 9); }
 // Valores por defecto de los ratios de presupuesto (m\u00B2/hora, etc.). Si alg\u00FAn ajuste guardado no tiene
 // uno de estos campos (p.ej. por haberse a\u00F1adido despu\u00E9s de que ya se guardaran los ajustes), se
@@ -23501,7 +23501,7 @@ function PresupuestoMantenimientoDocInterno({ p, data, persist, onVolver, setVie
                         React.createElement("div", { style: { background: "var(--primary)", color: "#fff", textAlign: "center", padding: "14px 8px", borderRadius: 4, fontSize: 22, fontWeight: 700, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } },
                             React.createElement("span", { style: { color: "#fff" } }, eur(p.importe)),
                             " ",
-                            React.createElement("span", { style: { fontSize: 13, fontWeight: 400, color: "#fff" } }, "+ IVA")),
+                            React.createElement("span", { style: { fontSize: 13, fontWeight: 400, color: "#fff" } }, "+ IVA (IVA no incluido)")),
                         React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.5 } }, "El servicio comprende las labores anteriormente relacionadas, conforme a las condiciones y periodicidades establecidas para el mantenimiento de las zonas ajardinadas."),
                         React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 10, fontSize: 10.5, color: "var(--ink-soft)" } },
                             React.createElement(Sprout, { size: 13, color: "var(--primary)" }),
@@ -24145,14 +24145,16 @@ function PresupuestoObraDocInterno({ p, data, persist, onVolver, onEditar, onNue
                             React.createElement("td", { style: { textAlign: "right", padding: "4px 2px", fontWeight: 600 } }, eur(l.subtotal))))))),
                     React.createElement("div", { style: { textAlign: "right", marginTop: 10, fontSize: 18, fontWeight: 700 } },
                         "Total: ",
-                        eur(p.importe)))) : (React.createElement("div", { style: { padding: 14, border: "1px solid var(--line)", borderRadius: 6, textAlign: "center" } },
+                        eur(p.importe),
+                        React.createElement("span", { style: { fontSize: 12, fontWeight: 600, marginLeft: 6 } }, "+ IVA (IVA no incluido)")))) : (React.createElement("div", { style: { padding: 14, border: "1px solid var(--line)", borderRadius: 6, textAlign: "center" } },
                     React.createElement("div", { style: { fontSize: 12, color: "var(--ink-soft)" } }, "Importe presupuestado"),
-                    React.createElement("div", { style: { fontSize: 24, fontWeight: 700 } }, eur(p === null || p === void 0 ? void 0 : p.importe))))),
+                    React.createElement("div", { style: { fontSize: 24, fontWeight: 700 } }, eur(p === null || p === void 0 ? void 0 : p.importe)),
+                    React.createElement("div", { style: { fontSize: 12, fontWeight: 600, marginTop: 2 } }, "+ IVA (IVA no incluido)")))),
                 (p === null || p === void 0 ? void 0 : p.partidas) && p.partidas.some(l => l.key === "trat_herbicida_total") && p.partidas.some(l => l.key === "siembra_semilla" || l.key === "implantacion_tepes") && (React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-soft)", marginTop: 14, padding: 8, border: "1px solid var(--line)", borderRadius: 4 } }, "El tratamiento con herbicida total elimina la vegetaci\u00F3n existente en el momento de la aplicaci\u00F3n, pero no evita el rebrote posterior de gram\u00EDneas (como la grama) \u2014 este presupuesto no contempla dicho rebrote.")),
                 (p === null || p === void 0 ? void 0 : p.partidas) && p.partidas.some(l => l.label && l.label.startsWith("C\u00E9sped artificial \u2014 ")) && (React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-soft)", marginTop: 14, padding: 8, border: "1px solid var(--line)", borderRadius: 4 } }, "La instalaci\u00F3n de c\u00E9sped artificial no cubre en garant\u00EDa los asentamientos del terreno ni los hundimientos del sustrato posteriores a la instalaci\u00F3n.")),
                 React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-soft)", marginTop: 20 } }, (p === null || p === void 0 ? void 0 : p.ampliacionDeId)
-                    ? "Al firmar, el cliente autoriza la ejecución de estos trabajos adicionales y acepta el importe indicado."
-                    : "Presupuesto válido durante 30 días desde la fecha indicada. Precio sujeto a confirmación final tras visita de valoración, si procede."),
+                    ? "Al firmar, el cliente autoriza la ejecución de estos trabajos adicionales y acepta el importe indicado (IVA no incluido)."
+                    : "Presupuesto válido durante 30 días desde la fecha indicada. Importes con IVA no incluido. Precio sujeto a confirmación final tras visita de valoración, si procede."),
                 React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginTop: 50, fontSize: 12, color: "var(--ink-soft)", gap: 20 } },
                     React.createElement("div", { style: { textAlign: "center", flex: 1 } },
                         p.firmaEmpresaObra ? (React.createElement("img", { src: p.firmaEmpresaObra, alt: "Firma empresa", style: { maxHeight: 70, maxWidth: 160 } })) : SELLO_EMPRESA_B64 ? (React.createElement("img", { src: `data:image/png;base64,${SELLO_EMPRESA_B64}`, alt: "Sello", style: { maxHeight: 70, maxWidth: 160, opacity: 0.9 } })) : null,
@@ -24246,7 +24248,7 @@ function PresupuestoObraDocInterno({ p, data, persist, onVolver, onEditar, onNue
                     React.createElement("b", null, "Tipo de pago"),
                     ": puntual, en 3 plazos \u2014 40% acopio de materiales (a la aprobaci\u00F3n), 30% inicio de obra, 30% fin de obra. Importe total: ",
                     eur(p.importe),
-                    "."),
+                    " (IVA no incluido)."),
                 React.createElement("p", { style: { fontSize: 11, color: "var(--ink-soft)" } },
                     "Fecha: ",
                     fechaLargaEs(todayStr())),
