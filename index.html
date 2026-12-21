@@ -13332,7 +13332,7 @@ const DEVICE_KEY = "gj_device_worker_v1";
 const CONSENT_KEY = "gj_device_consent_v1";
 // Número de versión que se ve en la cabecera: sirve para comprobar, móvil por móvil, que todos están
 // ejecutando la versión nueva y no una copia antigua que se haya quedado en memoria.
-const GJ_BUILD = "15dic-1";
+const GJ_BUILD = "21dic-2";
 function uid(p) { return p + "_" + Math.random().toString(36).slice(2, 9); }
 // Valores por defecto de los ratios de presupuesto (m\u00B2/hora, etc.). Si alg\u00FAn ajuste guardado no tiene
 // uno de estos campos (p.ej. por haberse a\u00F1adido despu\u00E9s de que ya se guardaran los ajustes), se
@@ -14960,6 +14960,7 @@ const GROUPS = [
             { id: "historial-presupuestos", label: "Historial", icon: ListChecks },
             { id: "trabajos", label: "Trabajos aprobados", icon: ListChecks },
             { id: "calendario", label: "Calendario", icon: CalendarDays },
+            { id: "ultimas-visitas", label: "\u00DAlt. visitas", icon: ListChecks },
             { id: "calendario-obras", label: "Cal. Obras", icon: CalendarRange },
         ] },
     { id: "rentabilidad", label: "Rentabilidad", icon: TrendingUp, views: [
@@ -15851,6 +15852,8 @@ const persistConReintento = useCallback((patchFn) => {
                     React.createElement(HorasView, { ...props })),
                 view === "calendario" && React.createElement(AdminGate, { ...props },
                     React.createElement(CalendarioView, { ...props })),
+                view === "ultimas-visitas" && React.createElement(AdminGate, { ...props },
+                    React.createElement(UltimasVisitasView, { ...props })),
                 view === "mapa" && React.createElement(MapaView, { ...props }),
                 view === "pendientes-presupuesto" && React.createElement(AdminGate, { ...props },
                     React.createElement(SolicitudesVisitasView, { ...props })),
@@ -26021,6 +26024,126 @@ function MapaView({ data, persist, focusClienteId, setFocusClienteId }) {
                     fallidos > 0 && ` · ${fallidos} sin localizar`),
                 fallidos > 0 && React.createElement("button", { className: "gj-btn ghost", onClick: reintentar }, "Reintentar")))),
         data.clients.length === 0 && React.createElement("div", { className: "gj-card gj-empty", style: { marginTop: 10 } }, "A\u00F1ade clientes con direcci\u00F3n para verlos aqu\u00ED.")));
+}
+function UltimasVisitasView({ data }) {
+    const now = new Date();
+    const [year, setYear] = useState(now.getFullYear());
+    const [month, setMonth] = useState(now.getMonth());
+    const prevMonth = () => { if (month === 0) {
+        setMonth(11);
+        setYear(y => y - 1);
+    }
+    else
+        setMonth(m => m - 1); };
+    const nextMonth = () => { if (month === 11) {
+        setMonth(0);
+        setYear(y => y + 1);
+    }
+    else
+        setMonth(m => m + 1); };
+    const autoMarks = {};
+    data.orders.forEach(o => {
+        o.stops.forEach(st => {
+            if (st.estado === "completado")
+                autoMarks[st.clienteId + "|" + o.fecha] = true;
+        });
+    });
+    const isDone = (key) => (key in data.calendarManual ? data.calendarManual[key] : !!autoMarks[key]);
+    const todasLasClaves = new Set([...Object.keys(autoMarks), ...Object.keys(data.calendarManual)]);
+        const claveMes = `${year}-${String(month + 1).padStart(2, "0")}`;
+        // Todas las visitas hechas de cada cliente (fichadas por los trabajadores o marcadas a mano en el calendario)
+        const visitasDe = {};
+        todasLasClaves.forEach(key => {
+            if (!isDone(key))
+                return;
+            const idx = key.lastIndexOf("|");
+            const cid = key.slice(0, idx);
+            (visitasDe[cid] = visitasDe[cid] || []).push(key.slice(idx + 1));
+        });
+        // Qué se hizo ese día: si algún trabajador fichó la visita, se sabe si hubo siega; si solo está marcada a mano, no.
+        const detalleVisita = (cid, dateStr) => {
+            const labores = [];
+            let fichada = false;
+            data.orders.forEach(o => {
+                if (o.fecha !== dateStr)
+                    return;
+                o.stops.forEach(st => {
+                    if (st.clienteId === cid && st.estado === "completado") {
+                        fichada = true;
+                        (st.labores || []).forEach(l => { if (!labores.includes(l))
+                            labores.push(l); });
+                    }
+                });
+            });
+            let cesped = "Sin datos", completo = "Sin datos";
+            if (labores.length > 0) {
+                const hayCesped = labores.includes("Siega");
+                cesped = hayCesped ? "S\u00ED" : "No";
+                completo = (hayCesped && labores.length > 1) ? "S\u00ED" : "No";
+            }
+            return { cesped, completo, labores: labores.join(", "), fichada };
+        };
+        const filasListado = data.clients.slice().sort((a, b) => (a.zona || "\uFFFF").localeCompare(b.zona || "\uFFFF") || a.nombre.localeCompare(b.nombre)).map(c => {
+            const fechas = (visitasDe[c.id] || []).slice().sort();
+            const delMes = fechas.filter(f => f.slice(0, 7) === claveMes);
+            let fecha = "", deMesAnterior = false;
+            if (delMes.length > 0)
+                fecha = delMes[delMes.length - 1];
+            else {
+                const previas = fechas.filter(f => f < claveMes + "-01");
+                if (previas.length > 0) {
+                    fecha = previas[previas.length - 1];
+                    deMesAnterior = true;
+                }
+            }
+            const det = fecha ? detalleVisita(c.id, fecha) : { cesped: "", completo: "", labores: "", fichada: false };
+            const nombre = (c.zona ? `[${c.zona}] ` : "") + c.nombre + (c.esObra ? ` (obra${c.referenciaObra ? ": " + c.referenciaObra : ""})` : "");
+            return { id: c.id, nombre, fecha, deMesAnterior, cesped: det.cesped, completo: det.completo, labores: det.labores };
+        });
+        const nMes = filasListado.filter(f => f.fecha && !f.deMesAnterior).length;
+        const nAnt = filasListado.filter(f => f.fecha && f.deMesAnterior).length;
+        const nSin = filasListado.filter(f => !f.fecha).length;
+        const exportarCsv = () => downloadCSV(`ultimas_visitas_${claveMes}.csv`, ["Cliente", "Última visita", "Del mes consultado", "Césped cortado", "Labores registradas"], filasListado.map(f => [f.nombre, f.fecha ? fechaEs(f.fecha) : "", f.fecha ? (f.deMesAnterior ? "No (visita anterior)" : "Sí") : "", f.cesped, f.completo, f.labores]));
+        return (React.createElement("div", null,
+            React.createElement("div", { className: "gj-row gj-no-print", style: { marginBottom: 10 } },
+                React.createElement("h2", { className: "gj-h2", style: { margin: 0 } }, "\u00DAltimas visitas"),
+                React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6 } },
+                    React.createElement("button", { className: "gj-btn ghost", onClick: prevMonth },
+                        React.createElement(ChevronLeft, { size: 16 })),
+                    React.createElement("span", { style: { fontSize: 13, fontWeight: 600, minWidth: 90, textAlign: "center" } }, MESES[month], " ", year),
+                    React.createElement("button", { className: "gj-btn ghost", onClick: nextMonth },
+                        React.createElement(ChevronRight, { size: 16 })))),
+            React.createElement("div", { className: "gj-print-area gj-card", style: { background: "#fff", padding: 16 } },
+                React.createElement("h2", { style: { marginTop: 0, marginBottom: 4 } }, "\u00DAltima visita por cliente"),
+                React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 } },
+                    "Mes consultado: ", MESES[month], " ", year,
+                    ". Se indica la \u00FAltima visita de ese mes; si no hay ninguna, la anterior m\u00E1s reciente; si nunca ha habido, queda en blanco. ",
+                    nMes, " con visita en el mes \u00B7 ", nAnt, " solo con visita anterior \u00B7 ", nSin, " sin ninguna visita."),
+                React.createElement("div", { className: "gj-table-wrap" },
+                    React.createElement("table", { className: "gj-table", style: { fontSize: 12.5 } },
+                        React.createElement("thead", null,
+                            React.createElement("tr", null,
+                                React.createElement("th", null, "Cliente"),
+                                React.createElement("th", null, "\u00DAltima visita"),
+                                React.createElement("th", null, "C\u00E9sped cortado"),
+                                React.createElement("th", null, "Mant. completo"),
+                                React.createElement("th", null, "Labores"))),
+                        React.createElement("tbody", null, filasListado.map(f => (React.createElement("tr", { key: f.id },
+                            React.createElement("td", { style: { fontWeight: 600 } }, f.nombre),
+                            React.createElement("td", null,
+                                f.fecha ? fechaEs(f.fecha) : "",
+                                f.fecha && f.deMesAnterior ? React.createElement("span", { style: { color: "var(--ink-soft)", fontSize: 11 } }, " (mes anterior)") : null),
+                            React.createElement("td", null, f.cesped),
+                            React.createElement("td", null, f.completo),
+                            React.createElement("td", { style: { fontSize: 11.5 } }, f.labores)))))))),
+                React.createElement("div", { style: { fontSize: 11, color: "var(--ink-soft)", marginTop: 8 } }, "\u201CC\u00E9sped cortado\u201D = el trabajador marc\u00F3 la labor \u201CSiega\u201D al fichar la visita. \u201CMantenimiento completo\u201D = Siega y, al menos, otra labor. \u201CSin datos\u201D = la visita est\u00E1 marcada (p. ej. a mano en el calendario) pero no tiene labores registradas.")),
+            React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 10 }, className: "gj-no-print" },
+                React.createElement("button", { className: "gj-btn primary", style: { flex: 1, justifyContent: "center" }, onClick: () => window.print() },
+                    React.createElement(Printer, { size: 14 }),
+                    " Imprimir / PDF"),
+                React.createElement("button", { className: "gj-btn", style: { flex: 1, justifyContent: "center" }, onClick: exportarCsv },
+                    React.createElement(Download, { size: 14 }),
+                    " Descargar Excel (CSV)"))));
 }
 function CalendarioView({ data, persist, getClient, getWorker, adminMode, adminRole, requestUnlock }) {
     const now = new Date();
