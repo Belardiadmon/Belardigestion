@@ -13332,7 +13332,7 @@ const DEVICE_KEY = "gj_device_worker_v1";
 const CONSENT_KEY = "gj_device_consent_v1";
 // Número de versión que se ve en la cabecera: sirve para comprobar, móvil por móvil, que todos están
 // ejecutando la versión nueva y no una copia antigua que se haya quedado en memoria.
-const GJ_BUILD = "21dic-2";
+const GJ_BUILD = "21dic-3";
 function uid(p) { return p + "_" + Math.random().toString(36).slice(2, 9); }
 // Valores por defecto de los ratios de presupuesto (m\u00B2/hora, etc.). Si alg\u00FAn ajuste guardado no tiene
 // uno de estos campos (p.ej. por haberse a\u00F1adido despu\u00E9s de que ya se guardaran los ajustes), se
@@ -26135,7 +26135,7 @@ function UltimasVisitasView({ data }) {
                                 f.fecha && f.deMesAnterior ? React.createElement("span", { style: { color: "var(--ink-soft)", fontSize: 11 } }, " (mes anterior)") : null),
                             React.createElement("td", null, f.cesped),
                             React.createElement("td", null, f.completo),
-                            React.createElement("td", { style: { fontSize: 11.5 } }, f.labores)))))))),
+                            React.createElement("td", { style: { fontSize: 11.5 } }, f.labores))))))),
                 React.createElement("div", { style: { fontSize: 11, color: "var(--ink-soft)", marginTop: 8 } }, "\u201CC\u00E9sped cortado\u201D = el trabajador marc\u00F3 la labor \u201CSiega\u201D al fichar la visita. \u201CMantenimiento completo\u201D = Siega y, al menos, otra labor. \u201CSin datos\u201D = la visita est\u00E1 marcada (p. ej. a mano en el calendario) pero no tiene labores registradas.")),
             React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 10 }, className: "gj-no-print" },
                 React.createElement("button", { className: "gj-btn primary", style: { flex: 1, justifyContent: "center" }, onClick: () => window.print() },
